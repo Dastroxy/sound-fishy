@@ -108,7 +108,6 @@ export function useGame() {
       ? playerIds.length * 2
       : playerIds.length;
 
-    // Build guesser order — each player guesses their allotted times
     const times = playerIds.length <= 5 ? 2 : 1;
     const guesserOrder: string[] = [];
     for (let t = 0; t < times; t++) {
@@ -128,7 +127,6 @@ export function useGame() {
   const dealRound = useCallback(async () => {
     if (!gameId) return;
 
-    // Always fetch fresh state to avoid stale closure bug
     const ref = doc(db, 'games', gameId);
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
@@ -140,7 +138,6 @@ export function useGame() {
 
     if (fishPlayers.length === 0) return;
 
-    // Assign kipper randomly
     const kipperIndex = Math.floor(Math.random() * fishPlayers.length);
     const updatedPlayers: Record<string, any> = {};
     fishPlayers.forEach((id, i) => {
@@ -150,13 +147,11 @@ export function useGame() {
       updatedPlayers[`players.${id}.hasSubmittedAnswer`] = false;
     });
 
-    // Clear guesser fish fields
     updatedPlayers[`players.${guesserId}.fishType`] = null;
     updatedPlayers[`players.${guesserId}.fishFlipped`] = false;
     updatedPlayers[`players.${guesserId}.answer`] = '';
     updatedPlayers[`players.${guesserId}.hasSubmittedAnswer`] = false;
 
-    // Pick unused question, recycle full deck if exhausted
     const available = QUESTIONS.filter(
       q => !freshState.usedQuestionIds.includes(q.id)
     );
@@ -182,7 +177,6 @@ export function useGame() {
       [`players.${sessionId}.hasSubmittedAnswer`]: true,
     });
 
-    // Fetch fresh state to check if all fish players have submitted
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
     const latest = snap.data() as GameState;
@@ -199,19 +193,16 @@ export function useGame() {
     if (!gameId) return;
 
     const ref = doc(db, 'games', gameId);
-
-    // Fetch fresh state to confirm caller is still the guesser
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
     const freshState = snap.data() as GameState;
     if (freshState.currentGuesserId !== sessionId) return;
-    if (freshState.players[playerId]?.fishFlipped) return; // already flipped
+    if (freshState.players[playerId]?.fishFlipped) return;
 
     await updateDoc(ref, {
       [`players.${playerId}.fishFlipped`]: true,
     });
 
-    // Fetch again to check if kipper was just flipped
     const snap2 = await getDoc(ref);
     if (!snap2.exists()) return;
     const latest = snap2.data() as GameState;
@@ -238,7 +229,6 @@ export function useGame() {
     if (!gameId) return;
     const scores = calculateRoundScores(state.players, state.currentGuesserId!);
 
-    // Build score increments
     const updatedScores: Record<string, any> = {};
     Object.entries(scores).forEach(([id, pts]) => {
       updatedScores[`players.${id}.score`] =
@@ -280,6 +270,49 @@ export function useGame() {
     });
   }, [gameId]);
 
+  const restartGame = useCallback(async () => {
+    if (!gameId) return;
+
+    const ref = doc(db, 'games', gameId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const freshState = snap.data() as GameState;
+
+    const playerIds = Object.keys(freshState.players);
+
+    const resetPlayers: Record<string, any> = {};
+    playerIds.forEach(id => {
+      resetPlayers[`players.${id}.score`] = 0;
+      resetPlayers[`players.${id}.fishType`] = null;
+      resetPlayers[`players.${id}.fishFlipped`] = false;
+      resetPlayers[`players.${id}.answer`] = '';
+      resetPlayers[`players.${id}.hasSubmittedAnswer`] = false;
+    });
+
+    const times = playerIds.length <= 5 ? 2 : 1;
+    const totalRounds = playerIds.length <= 5
+      ? playerIds.length * 2
+      : playerIds.length;
+    const guesserOrder: string[] = [];
+    for (let t = 0; t < times; t++) {
+      const shuffled = [...playerIds].sort(() => Math.random() - 0.5);
+      guesserOrder.push(...shuffled);
+    }
+
+    await updateDoc(ref, {
+      phase: 'question',
+      roundNumber: 1,
+      totalRounds,
+      guesserOrder,
+      currentGuesserId: guesserOrder[0],
+      currentQuestion: null,
+      timerStart: null,
+      usedQuestionIds: [],
+      roundScoreLog: [],
+      ...resetPlayers,
+    });
+  }, [gameId]);
+
   return {
     sessionId,
     gameId,
@@ -295,6 +328,7 @@ export function useGame() {
     flipFish,
     bankPoints,
     nextRound,
+    restartGame,
     setGameId,
   };
 }

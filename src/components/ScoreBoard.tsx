@@ -8,7 +8,6 @@ export default function ScoreBoard({ game, roundEnd }: { game: any; roundEnd: bo
   ) as Player[];
   const lastRound = gameState?.roundScoreLog?.[gameState.roundScoreLog.length - 1];
   const isHost = gameState?.hostId === sessionId;
-  const isGuesser = gameState?.currentGuesserId === sessionId;
 
   const medals = ['🥇', '🥈', '🥉'];
 
@@ -77,6 +76,7 @@ export default function ScoreBoard({ game, roundEnd }: { game: any; roundEnd: bo
           ))}
         </div>
 
+        {/* Round end — next round controls */}
         {roundEnd && isHost && (
           <motion.button
             whileHover={{ scale: 1.05 }}
@@ -92,18 +92,31 @@ export default function ScoreBoard({ game, roundEnd }: { game: any; roundEnd: bo
             ⏳ Waiting for Captain to start next round...
           </p>
         )}
+
+        {/* Game end — restart controls */}
         {!roundEnd && (
           <div className="text-center">
             <div className="text-6xl mb-4 animate-wiggle inline-block">🎊</div>
-            <p className="font-fishy text-fish-gold text-3xl">
+            <p className="font-fishy text-fish-gold text-3xl mb-2">
               {players[0]?.name} wins! 🐟
             </p>
-            <button
-              onClick={() => window.location.reload()}
-              className="mt-6 bg-coral text-white font-fishy text-xl py-3 px-8 rounded-2xl hover:scale-105 transition-transform"
-            >
-              Play Again! 🔄
-            </button>
+            <p className="text-ocean-foam font-body mb-6 opacity-70">
+              Same crew, fresh game!
+            </p>
+            {isHost ? (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={game.restartGame}
+                className="bg-fish-gold text-ocean-deep font-fishy text-2xl py-4 px-10 rounded-3xl shadow-xl pulse-glow"
+              >
+                Play Again! 🔄
+              </motion.button>
+            ) : (
+              <p className="text-ocean-foam animate-pulse font-body">
+                ⏳ Waiting for Captain to restart...
+              </p>
+            )}
           </div>
         )}
       </motion.div>
