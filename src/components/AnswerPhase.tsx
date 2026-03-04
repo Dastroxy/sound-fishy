@@ -7,10 +7,19 @@ export default function AnswerPhase({ game }: { game: any }) {
   const [timeLeft, setTimeLeft] = useState(30);
   const isGuesser = gameState?.currentGuesserId === sessionId;
   const question = gameState?.currentQuestion;
+  const isKipper = myPlayer?.fishType === 'kipper';
   const allAnswered = Object.values(gameState?.players ?? {})
     .filter((p: any) => p.id !== gameState?.currentGuesserId)
     .every((p: any) => p.hasSubmittedAnswer);
 
+  // Kipper auto-submits the true answer immediately
+  useEffect(() => {
+    if (!isGuesser && isKipper && question?.answer && !myPlayer?.hasSubmittedAnswer) {
+      game.submitAnswer(question.answer);
+    }
+  }, [isKipper, question?.answer]);
+
+  // Timer
   useEffect(() => {
     if (!gameState?.timerStart) return;
     const interval = setInterval(() => {
@@ -28,16 +37,6 @@ export default function AnswerPhase({ game }: { game: any }) {
     if (!answer.trim()) return;
     game.submitAnswer(answer.trim());
   };
-
-  const isKipper = myPlayer?.fishType === 'kipper';
-
-  const fishTypeLabel = isKipper
-    ? '🐟 TRUE BLUE KIPPER'
-    : '🔴 RED HERRING';
-
-  const fishInstruction = isKipper
-    ? 'Give the TRUE answer above — but make it sound suspicious!'
-    : 'The true answer is shown above. Make up a convincing LIE instead!';
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen px-4 py-12">
@@ -76,7 +75,7 @@ export default function AnswerPhase({ game }: { game: any }) {
             {question?.question}
           </p>
 
-          {/* Show true answer to ALL fish players (both kipper and herrings) */}
+          {/* True answer visible to all fish players */}
           {!isGuesser && (
             <div className="mt-4 bg-ocean-deep rounded-2xl p-3">
               <p className="text-xs text-ocean-foam font-bold uppercase tracking-widest">
@@ -87,7 +86,8 @@ export default function AnswerPhase({ game }: { game: any }) {
           )}
         </motion.div>
 
-        {isGuesser ? (
+        {/* Guesser view */}
+        {isGuesser && (
           <div className="bg-ocean-mid rounded-3xl p-6 border-2 border-ocean-light text-center">
             <div className="text-5xl mb-3">🙈</div>
             <p className="font-fishy text-fish-gold text-2xl mb-2">Look away! You're the guesser.</p>
@@ -107,40 +107,44 @@ export default function AnswerPhase({ game }: { game: any }) {
               </p>
             )}
           </div>
-        ) : (
-          <>
-            {/* Fish role reveal */}
-            {!myPlayer?.hasSubmittedAnswer && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`rounded-2xl p-4 mb-4 text-center border-2 ${
-                  isKipper
-                    ? 'bg-fish-blue border-fish-blue text-ocean-deep'
-                    : 'bg-fish-red border-fish-red text-white'
-                }`}
-              >
-                <p className="font-fishy text-xl">{fishTypeLabel}</p>
-                <p className="text-sm font-body mt-1">{fishInstruction}</p>
-              </motion.div>
-            )}
+        )}
 
-            {myPlayer?.hasSubmittedAnswer ? (
-              <div className="bg-seaweed rounded-3xl p-6 text-center border-2 border-seaweed">
-                <div className="text-4xl mb-2">✅</div>
-                <p className="font-fishy text-white text-2xl">Answer submitted!</p>
-                <p className="text-white font-body mt-1 opacity-80">Waiting for others... 🐠</p>
-              </div>
-            ) : (
-              <div>
+        {/* Kipper view — no input box, just waiting screen */}
+        {!isGuesser && isKipper && (
+          <div className="bg-fish-blue rounded-3xl p-6 border-4 border-fish-blue text-center shadow-2xl">
+            <div className="text-5xl mb-3 animate-bobble inline-block">🐟</div>
+            <p className="font-fishy text-ocean-deep text-2xl mb-2">You're the True Blue Kipper!</p>
+            <p className="text-ocean-deep font-body text-sm mb-4">
+              Your answer has been automatically submitted. Sit tight and look innocent... 😇
+            </p>
+            <div className="bg-ocean-deep rounded-2xl px-4 py-3">
+              <p className="text-xs text-ocean-foam uppercase tracking-widest font-bold mb-1">
+                Your submitted answer
+              </p>
+              <p className="text-fish-gold font-fishy text-xl">"{question?.answer}"</p>
+            </div>
+          </div>
+        )}
+
+        {/* Red Herring view — textarea to type lie */}
+        {!isGuesser && !isKipper && (
+          <>
+            {!myPlayer?.hasSubmittedAnswer ? (
+              <>
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="rounded-2xl p-4 mb-4 text-center border-2 bg-fish-red border-fish-red text-white"
+                >
+                  <p className="font-fishy text-xl">🔴 RED HERRING</p>
+                  <p className="text-sm font-body mt-1">
+                    The true answer is shown above. Make up a convincing LIE instead!
+                  </p>
+                </motion.div>
                 <textarea
                   value={answer}
                   onChange={e => setAnswer(e.target.value)}
-                  placeholder={
-                    isKipper
-                      ? 'Type the true answer, but make it sound sus... 🐟'
-                      : 'Type your sneaky lie here... 🔴'
-                  }
+                  placeholder="Type your sneaky lie here... 🔴"
                   maxLength={120}
                   rows={3}
                   className="w-full bg-ocean-deep text-ocean-foam rounded-2xl px-4 py-3 text-lg mb-4 border-2 border-ocean-light focus:border-fish-gold outline-none font-body resize-none"
@@ -152,6 +156,12 @@ export default function AnswerPhase({ game }: { game: any }) {
                 >
                   Cast My Line! 🎣
                 </button>
+              </>
+            ) : (
+              <div className="bg-seaweed rounded-3xl p-6 text-center border-2 border-seaweed">
+                <div className="text-4xl mb-2">✅</div>
+                <p className="font-fishy text-white text-2xl">Answer submitted!</p>
+                <p className="text-white font-body mt-1 opacity-80">Waiting for others... 🐠</p>
               </div>
             )}
           </>
